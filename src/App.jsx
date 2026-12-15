@@ -9,10 +9,17 @@ import EditTransactionModal from './components/modals/EditTransactionModal';
 import ScanReceiptModal from './components/modals/ScanReceiptModal';
 import Toast from './components/common/Toast';
 import AppRoutes from './routes/AppRoutes';
-import { fetchInitialFinanceData } from './store/financeSlice';
+import ManageFundsModal from './components/modals/ManageFundsModal';
+import { logout } from './store/authSlice';
+import { useLocation } from 'react-router-dom';
+import { fetchInitialFinanceData, fetchAnalytics, fetchTransactions } from './store/financeSlice';
 
 export default function App() {
   const dispatch = useDispatch();
+  const { pathname } = useLocation();
+  const { loading, error, transactionParams, analyticsParams } = useSelector(state => state.finance);
+  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+  useEffect(() => { const expire = () => dispatch(logout()); window.addEventListener('auth-expired', expire); return () => window.removeEventListener('auth-expired', expire); }, [dispatch]);
   const { isAuthenticated } = useSelector((state) => state.auth);
 
   useEffect(() => {
@@ -26,18 +33,22 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-[#0b0f19] text-slate-900 dark:text-slate-100 transition-colors">
-      <div className="max-w-7xl mx-auto flex flex-col md:flex-row min-h-screen">
+    <div className="app-shell">
+      <a className="skip-link" href="#" onClick={event => { event.preventDefault(); document.getElementById('main-content')?.focus(); }}>Ir al contenido</a>
+      <div className="app-layout">
         <DesktopSidebar />
 
-        <main className="flex-1 p-3 md:p-6 max-w-5xl mx-auto w-full pb-28 md:pb-8 transition-all">
+        <main id="main-content" tabIndex={-1} className="app-main">
           <Header />
+          {loading && <div role="status" className="loading-notice">Cargando tus datos…</div>}
+          {error && <div role="alert" className="error-notice"><span>{error}</span><button onClick={() => dispatch(pathname === '/history' ? fetchTransactions(transactionParams) : pathname === '/analytics' ? fetchAnalytics(analyticsParams) : fetchInitialFinanceData())}>Reintentar</button></div>}
           <AppRoutes />
         </main>
 
         <MobileBottomNav />
       </div>
 
+      <ManageFundsModal />
       <ConfirmTransactionModal />
       <EditTransactionModal />
       <ScanReceiptModal />

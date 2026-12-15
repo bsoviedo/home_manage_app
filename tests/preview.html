@@ -1,0 +1,40 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Revisión UX · datos de prueba</title><body><div id="root"></div><script type="module">
+const savedToken = localStorage.getItem('pwa_token');
+localStorage.setItem('pwa_token', 'test-only');
+const funds=[{id:'personal',nombre:'Personal'},{id:'conjunto',nombre:'Hogar compartido'},{id:'ahorro',nombre:'Ahorros'}];
+const cards=[{id:'visa',nombre:'Visa personal',deuda_inicial:200000,fecha_saldo_inicial:'2026-12-01',activa:true,cupo:5000000,deuda_actual:300000,cupo_disponible:4700000},{id:'master',nombre:'Mastercard del hogar',deuda_inicial:0,fecha_saldo_inicial:'2026-12-01',activa:true,cupo:3000000,deuda_actual:0,cupo_disponible:3000000}];
+if(new URLSearchParams(location.search).has('emptyCards'))cards.length=0;
+const categories=[{id:'mercado',nombre:'Mercado'},{id:'transporte',nombre:'Transporte'},{id:'servicios',nombre:'Servicios'}];
+const tx=Array.from({length:6},(_,i)=>({id:i+1,tipo:i===2?'ingreso':'gasto',descripcion:i===0?'Compra de alimentos para toda la semana en el supermercado del barrio':'Movimiento de prueba '+(i+1),monto:i===2?5500000:125400+i*10000,monto_propio:125400,monto_terceros:0,id_fondo:'personal',id_categoria:'mercado',fecha:'2026-12-14T15:00:00-05:00',items:[]}));
+tx[0]={...tx[0],medio_pago:'tarjeta_credito',id_tarjeta:'visa',id_fondo:null};
+tx[1]={...tx[1],tipo:'pago_tarjeta',medio_pago:'bolsillo',id_tarjeta:'visa',id_categoria:null,monto:50000,monto_propio:0};
+const items=Array.from({length:8},(_,i)=>({id:i+1,nombre_producto:['Tomates larga vida','Pechuga de pollo','Zanahorias','Manzanas verdes','Leche deslactosada','Arroz integral','Espinaca fresca','Aguacates'][i],precio:9500+i*2300,estado:'activo',created_at:'2026-12-08T15:00:00-05:00'}));
+if(new URLSearchParams(location.search).has('mixedPantry')) {Object.assign(items[6],{nombre_producto:'Detergente para ropa',categoria_producto:'aseo_hogar'});Object.assign(items[7],{nombre_producto:'Champú',categoria_producto:'cuidado_personal'});}
+const resumen={total_gastos_bruto:2635400,total_ingresos:5500000,total_gastos_neto_propio:2185400,total_cubierto_terceros:450000,flujo_neto:3314600,patrimonio_neto:4200000,saldo_total_bolsillos:4500000,deuda_total_tc:300000,disponible_tras_tc:4200000,total_salidas_dinero:1500000,total_pagos_tc:50000,tarjetas:cards,fondos_calculados:funds.map((f,i)=>({...f,saldo_actual:2500000-i*600000,gastos_periodo:450000,ingresos_periodo:1500000})),por_fondo_gasto:{personal:450000},por_fondo_ingreso:{personal:5500000}};
+const analytics={ok:true,...resumen,total_gastos_bruto:2635400,categorias_gasto:{Mercado:1300000,Transporte:350000,Servicios:535400},por_dia_semana:{Lunes:{monto:1350000,cantidad:12},Martes:{monto:340000,cantidad:4},'Miércoles':{monto:410000,cantidad:6}},dia_mayor_gasto:{dia:'Lunes',monto:1350000,porcentaje:51}};
+window.fetch=async(input,opts={})=>{
+ const u=new URL(input,location.origin), path=u.pathname;let body={ok:true,data:[]};
+ if(path.endsWith('/auth/verify')) body={ok:true,token:'test-only'};
+ else if(path.endsWith('/credit-cards') && opts.method==='POST') {const c={...JSON.parse(opts.body),id:'card-test',deuda_actual:Number(JSON.parse(opts.body).deuda_inicial || 0),cupo_disponible:Number(JSON.parse(opts.body).cupo || 0)-Number(JSON.parse(opts.body).deuda_inicial || 0)}; cards.push(c);body={ok:true,data:c};}
+ else if(path.includes('/credit-cards/') && opts.method==='PUT') {const id=path.split('/').pop();const c=cards.find(c=>c.id===id);Object.assign(c,JSON.parse(opts.body));body={ok:true,data:c};}
+ else if(path.endsWith('/credit-cards')) body={ok:true,data:cards};
+ else if(path.endsWith('/funds')) body={ok:true,data:funds};
+ else if(path.endsWith('/categories')) body={ok:true,data:categories};
+ else if(path.endsWith('/dashboard')) body={ok:true,resumen,transacciones_recientes:tx,despensa_activa:items};
+ else if(path.endsWith('/analytics')) body=analytics;
+ else if(path.includes('/analytics/category/')) body={ok:true,categoria_nombre:'Mercado',total:1300000,cantidad:6,transacciones:tx,por_fondo:{Personal:1300000}};
+ else if(path.endsWith('/analytics/compare')) body={ok:true,total_combinado:1650000,total_transacciones:6,categorias:[{id:'mercado',nombre:'Mercado',total:1300000},{id:'transporte',nombre:'Transporte',total:350000}],transacciones:tx,por_fondo_combinado:{Personal:1650000}};
+ else if(path.endsWith('/pantry/bulk') && opts.method==='POST') {const payload=JSON.parse(opts.body);const matched=items.filter(item=>payload.ids.includes(item.id)&&(payload.accion!=='consumir'||item.estado==='activo'));for(const item of matched){Object.assign(item,payload.accion==='consumir'?{estado:'consumido'}:{categoria_producto:payload.categoria_producto});}body={ok:true,data:matched,updated:matched.length,skipped:payload.ids.length-matched.length};}
+ else if(path.endsWith('/pantry/update') && opts.method==='POST') {const payload=JSON.parse(opts.body),item=items.find(i=>i.id===payload.id_item);Object.assign(item,{estado:payload.estado});body={ok:true,data:item};}
+ else if(path.match(/\/pantry\/\d+\/category$/) && opts.method==='PATCH') {const item=items.find(i=>i.id===Number(path.split('/').at(-2)));Object.assign(item,JSON.parse(opts.body));body={ok:true,data:item};}
+ else if(path.endsWith('/pantry')) {const q=u.searchParams.get('q')?.toLowerCase()||''; const category=u.searchParams.get('categoria_producto');const filtered=items.filter(i=>i.estado===(u.searchParams.get('estado')||'activo')&&i.nombre_producto.toLowerCase().includes(q)&&(!category||(i.categoria_producto||'alimentos')===category));body={ok:true,data:filtered,pagination:{total:filtered.length,page:Number(u.searchParams.get('page'))||1,page_size:24,total_pages:1,total_valor:filtered.reduce((sum,i)=>sum+i.precio,0)}};}
+ else if(path.endsWith('/calendar/month')) { const year=Number(u.searchParams.get('year'))||2026,month=Number(u.searchParams.get('month'))||12;body={ok:true,dias:Array.from({length:new Date(year,month,0).getDate()},(_,i)=>({dia:i+1,fecha:year+'-'+String(month).padStart(2,'0')+'-'+String(i+1).padStart(2,'0'),eventos:i===14?[{id:'pago',titulo:'Pago de nómina de diciembre',tipo:'ingreso'}]:[],cantidad_transacciones:i===13?2:0,total_gastos:i===13?1234567:0,total_ingresos:0,transacciones:i===13?tx:[]})),proximo_pago:{titulo:'Pago de nómina',fecha:'2026-12-15',dias_restantes:1},resumen_mes:{total_ingresos:5500000,total_gastos_bruto:2635400,cantidad_transacciones:24}}; }
+ else if(path.match(/\/transactions\/\d+$/)) { const id=Number(path.split('/').pop());if(opts.method==='PUT'){Object.assign(tx.find(t=>t.id===id),JSON.parse(opts.body));}body={ok:true,data:tx.find(t=>t.id===id)||tx[0]}; }
+ else if(path.endsWith('/transactions/process-text')) body={ok:true,tipo:'gasto',datos_gasto:{comercio:'Almuerzo de prueba',total:18000,fecha:'2026-12-14',fondo_sugerido:'personal',categoria_sugerida:'mercado'}};
+ else if(path.endsWith('/transactions') && opts.method==='POST') {const data={...JSON.parse(opts.body),id:100+tx.length};tx.unshift(data);body={ok:true,data};}
+ else if(path.endsWith('/transactions')) {let rows=tx;if(u.searchParams.get('id_tarjeta')) rows=rows.filter(t=>t.id_tarjeta===u.searchParams.get('id_tarjeta'));if(u.searchParams.get('tipo'))rows=rows.filter(t=>t.tipo===u.searchParams.get('tipo'));body={ok:true,data:rows};}
+ if(opts.body && ['POST','PUT'].includes(opts.method)){let out=document.getElementById('test-request');if(!out){out=document.createElement('pre');out.id='test-request';out.setAttribute('aria-label','Solicitud de prueba');out.style.cssText='overflow-wrap:anywhere;white-space:pre-wrap;font-size:11px;padding:16px';document.body.append(out);}out.textContent=opts.body;}
+ return new Response(JSON.stringify(body),{status:200,headers:{'Content-Type':'application/json'}});
+};
+try { await import('/src/main.jsx'); } finally { if (savedToken === null) localStorage.removeItem('pwa_token'); else localStorage.setItem('pwa_token', savedToken); }
+</script></body></html>

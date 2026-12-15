@@ -17,7 +17,7 @@ export default function CategoryDonutChart({
   const values = Object.values(dataMap);
 
   const hasData = labels.length > 0 && values.some((v) => v > 0);
-  const chartLabels = hasData ? labels : ['Sin Gastos'];
+  const chartLabels = hasData ? labels : [];
   const chartValues = hasData ? values : [1];
 
   const palette = ['#10b981', '#8b5cf6', '#3b82f6', '#f59e0b', '#ec4899', '#06b6d4', '#64748b', '#f97316', '#14b8a6', '#a855f7'];
@@ -29,11 +29,7 @@ export default function CategoryDonutChart({
     return selectedCategories.includes(l) ? baseColor : `${baseColor}26`; // 15% opacity
   });
 
-  const borderColors = chartLabels.map((l, idx) => {
-    const baseColor = palette[idx % palette.length];
-    if (selectedCategories.length === 0) return 'transparent';
-    return selectedCategories.includes(l) ? '#ffffff' : 'transparent';
-  });
+  const borderColors = chartLabels.map(label => selectedCategories.includes(label) ? '#ffffff' : 'transparent');
 
   const data = {
     labels: chartLabels,
@@ -49,6 +45,7 @@ export default function CategoryDonutChart({
   };
 
   const options = {
+    animation: { duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 300 },
     responsive: true,
     maintainAspectRatio: false,
     plugins: {
@@ -71,24 +68,24 @@ export default function CategoryDonutChart({
     <div className="flex flex-col justify-between h-full space-y-3">
       {/* Header controls for multi-select */}
       <div className="flex items-center justify-between text-xs px-1">
-        <span className="text-[11px] text-slate-400">
+        <span className="text-[11px] text-slate-600">
           {selectedCategories.length === 0
             ? 'Selecciona 1 o varias para comparar'
             : `${selectedCategories.length} ${selectedCategories.length === 1 ? 'categoría seleccionada' : 'categorías seleccionadas (Comparativa)'}`}
         </span>
         {selectedCategories.length > 0 && (
-          <button
+          <button aria-label="Cerrar"
             onClick={onClearSelection}
-            className="flex items-center space-x-1 text-[11px] font-semibold text-rose-400 hover:text-rose-300 transition"
+            className="flex items-center space-x-1 text-[11px] font-semibold text-rose-700 hover:text-rose-700 transition"
           >
-            <X className="w-3 h-3" />
+              <X className="w-3 h-3" />
             <span>Limpiar</span>
           </button>
         )}
       </div>
 
       <div className="relative h-56 flex items-center justify-center cursor-pointer">
-        <Doughnut ref={chartRef} data={data} options={options} onClick={handleChartClick} />
+        {hasData ? <Doughnut ref={chartRef} data={data} options={options} onClick={handleChartClick} aria-label="Gastos por categoría; usa los botones siguientes para consultar el detalle" role="img" /> : <p className="text-sm text-slate-600 text-center">No hay gastos en este período.</p>}
       </div>
 
       {/* Interactive Category Buttons */}
@@ -100,11 +97,12 @@ export default function CategoryDonutChart({
             <button
               key={idx}
               type="button"
+              aria-pressed={isSelected}
               onClick={() => onToggleCategory && onToggleCategory(l)}
               className={`flex items-center justify-between p-2 rounded-xl border text-left transition truncate ${
                 isSelected
-                  ? 'bg-emerald-500/10 border-emerald-500 text-emerald-400 font-bold shadow-sm'
-                  : 'border-slate-100 dark:border-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800/60 text-slate-700 dark:text-slate-300'
+                  ? 'bg-emerald-500/10 border-emerald-500 text-emerald-700 font-bold shadow-sm'
+                  : 'border-slate-100  hover:bg-slate-100  text-slate-700 '
               }`}
             >
               <div className="flex items-center space-x-2 truncate mr-1">
@@ -114,7 +112,7 @@ export default function CategoryDonutChart({
                 />
                 <span className="truncate font-medium">{l}</span>
               </div>
-              {isSelected && <Check className="w-3.5 h-3.5 text-emerald-400 flex-shrink-0" />}
+              {isSelected && <Check className="w-3.5 h-3.5 text-emerald-700 flex-shrink-0" />}
             </button>
           );
         })}

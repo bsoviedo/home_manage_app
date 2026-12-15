@@ -45,7 +45,7 @@ const authSlice = createSlice({
       })
       .addCase(verifyPin.rejected, (state, action) => {
         state.loading = false;
-        state.error = action.payload || 'PIN incorrecto';
+        state.error = action.payload || action.error.message || 'No se pudo verificar el PIN';
       });
   }
 });

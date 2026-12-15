@@ -1,52 +1,73 @@
-import React from 'react';
-import { Utensils, AlertTriangle } from 'lucide-react';
+import SpoiledFoodIcon from '../common/SpoiledFoodIcon';
+import { useState, useRef } from 'react';
+import { Check, Pencil, Leaf, SprayCan, Sparkles, Package, Loader2 } from 'lucide-react';
+import { PANTRY_CATEGORIES } from '../../utils/pantry';
 
-export default function PantryItemCard({ item, onConsume, onDamage }) {
+const icons = { alimentos: Leaf, aseo_hogar: SprayCan, cuidado_personal: Sparkles, otros: Package };
+
+export default function PantryItemCard({ item, onConsume, onDamage, onRecategorize, selected = false, onSelect, bulkBusy = false }) {
+  const [saving, setSaving] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('alimentos');
+  const categoryButton = useRef(null);
+  const [now] = useState(() => Date.now());
+  const category = item.categoria_producto || 'alimentos';
+  const label = PANTRY_CATEGORIES.find(option => option.value === category)?.label || 'Otros';
+  const Icon = icons[category] || Package;
   const created = new Date(item.created_at);
-  const now = new Date();
-  const diffDays = Math.floor((now - created) / (1000 * 60 * 60 * 24));
+  const validDate = !Number.isNaN(created.getTime());
+  const days = validDate ? Math.max(0, Math.floor((now - created) / 86400000)) : null;
+  const age = days === null ? 'Sin fecha de compra' : days === 0 ? 'Comprado hoy' : `Hace ${days} días`;
+  const dateLabel = validDate ? created.toLocaleDateString('es-CO', { day: 'numeric', month: 'short', timeZone: 'America/Bogota' }) : '';
+  const active = item.estado === 'activo' || !item.estado;
+  const closeEditor = () => { setEditing(false); categoryButton.current?.focus(); };
+  const update = async action => {
+    if (saving) return;
+    setSaving(true);
+    try { await action(item.id); } finally { setSaving(false); }
+  };
+  const saveCategory = async () => {
+    if (saving) return;
+    if (draft === category) { closeEditor(); return; }
+    setSaving(true);
+    try {
+      const success = await onRecategorize(item.id, draft);
+      if (success) closeEditor();
+    } finally { setSaving(false); }
+  };
 
-  let badgeColor = 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20';
-  if (diffDays > 14) badgeColor = 'bg-rose-500/10 text-rose-400 border-rose-500/20';
-  else if (diffDays > 7) badgeColor = 'bg-amber-500/10 text-amber-400 border-amber-500/20';
-
-  const formatCOP = (val) => '$' + Number(val || 0).toLocaleString('es-CO');
-
-  return (
-    <div className="bg-white dark:bg-[#131b2e] p-4 rounded-2xl border border-slate-200 dark:border-[#1f293d] shadow-sm flex flex-col justify-between space-y-3 transition-colors">
-      <div className="flex items-start justify-between">
-        <div className="flex items-center space-x-2.5">
-          <div className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-[#0b0f19] flex items-center justify-center text-lg">
-            🥫
-          </div>
-          <div>
-            <h4 className="font-bold text-xs leading-tight">{item.nombre_producto}</h4>
-            <div className="text-[10px] text-slate-400 mt-0.5">
-              {item.created_at?.substring(0, 10)} • {formatCOP(item.precio)}
-            </div>
-          </div>
-        </div>
-        <span className={`px-2 py-0.5 text-[9px] font-bold rounded-full border ${badgeColor}`}>
-          {diffDays === 0 ? 'Hoy' : `Hace ${diffDays}d`}
-        </span>
-      </div>
-
-      <div className="flex items-center space-x-2 pt-1 border-t border-slate-100 dark:border-slate-800/60">
-        <button
-          onClick={() => onConsume(item.id)}
-          className="flex-1 py-1.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 text-xs font-semibold active:scale-95 transition flex items-center justify-center space-x-1"
-        >
-          <Utensils className="w-3.5 h-3.5" />
-          <span>Consumir</span>
-        </button>
-        <button
-          onClick={() => onDamage(item.id)}
-          className="flex-1 py-1.5 rounded-xl bg-rose-500/10 text-rose-500 dark:text-rose-400 hover:bg-rose-500/20 text-xs font-semibold active:scale-95 transition flex items-center justify-center space-x-1"
-        >
-          <AlertTriangle className="w-3.5 h-3.5" />
-          <span>Dañado</span>
-        </button>
-      </div>
+  return <article className={`pantry-product ${editing ? 'is-editing' : ''} ${selected ? 'is-selected' : ''}`} aria-label={item.nombre_producto} aria-busy={saving}>
+    <label className="pantry-row-select"><input type="checkbox" checked={selected} disabled={saving || bulkBusy} onChange={() => onSelect?.(item.id)} aria-label={`Seleccionar ${item.nombre_producto}`} /></label>
+    <div className="pantry-product-name">
+      <span className={`pantry-product-icon pantry-kind-${category}`}><Icon size={20} aria-hidden="true" /></span>
+      <div><h3>{item.nombre_producto}</h3><p>{dateLabel && <>{dateLabel}<span aria-hidden="true"> · </span></>}{age}</p></div>
     </div>
-  );
+    <div className="pantry-product-category">
+      <button ref={categoryButton} className="pantry-category-label" aria-label={`Cambiar categoría de ${item.nombre_producto}: ${label}`}
+        aria-expanded={editing} disabled={saving || bulkBusy} onClick={() => { if (editing) closeEditor(); else { setDraft(category); setEditing(true); } }}>
+        {label}<Pencil size={13} aria-hidden="true" />
+      </button>
+    </div>
+    <div className="pantry-product-price"><span className="sr-only">Valor: </span>$ {Number(item.precio || 0).toLocaleString('es-CO')}</div>
+    <div className="pantry-product-actions">
+      {active ? <>
+        <button className="pantry-use" disabled={saving || bulkBusy} onClick={() => update(onConsume)} aria-label={category === 'alimentos' ? `Marcar ${item.nombre_producto} como consumido` : `Marcar ${item.nombre_producto}: se usó o se acabó`}>
+          {saving ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}<span>{category === 'alimentos' ? 'Consumido' : 'Se usó o se acabó'}</span>
+        </button>
+        {category === 'alimentos' && <button className="pantry-damage" disabled={saving || bulkBusy} onClick={() => update(onDamage)} aria-label={`Marcar ${item.nombre_producto} como dañado`} title="Marcar como dañado"><SpoiledFoodIcon size={17} /></button>}
+      </> : <span className="pantry-product-status">{category !== 'alimentos' && item.estado === 'consumido' ? 'Usado o acabado' : item.estado}</span>}
+    </div>
+    {editing && <div className="pantry-category-editor" onKeyDown={event => { if (event.key === 'Escape' && !saving) { event.stopPropagation(); closeEditor(); } }}>
+      <div className="pantry-editor-heading"><strong>Cambiar categoría</strong><span>Solo se modifica este producto.</span></div>
+      <div className="pantry-category-options" role="group" aria-label={`Nueva categoría de ${item.nombre_producto}`}>
+        {PANTRY_CATEGORIES.map(option => {
+          const OptionIcon = icons[option.value];
+          return <button key={option.value} type="button" aria-pressed={draft === option.value} disabled={saving || bulkBusy} onClick={() => setDraft(option.value)}>
+            <OptionIcon size={17} aria-hidden="true" />{option.label}{draft === option.value && <Check size={15} aria-hidden="true" />}
+          </button>;
+        })}
+      </div>
+      <div className="pantry-editor-actions"><button className="secondary-button" disabled={saving || bulkBusy} onClick={closeEditor}>Cancelar</button><button className="primary-button" disabled={saving || bulkBusy} onClick={saveCategory}>{saving ? 'Guardando…' : 'Guardar categoría'}</button></div>
+    </div>}
+  </article>;
 }

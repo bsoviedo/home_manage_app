@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useDispatch } from 'react-redux';
 import { Mic, Camera, Send } from 'lucide-react';
 import { api } from '../../services/api';
@@ -10,6 +10,8 @@ export default function QuickInputBar() {
   const [text, setText] = useState('');
   const [isListening, setIsListening] = useState(false);
   const [loading, setLoading] = useState(false);
+  const recognitionRef = useRef(null);
+  useEffect(() => () => recognitionRef.current?.abort(), []);
   const fileInputRef = useRef(null);
   const dispatch = useDispatch();
 
@@ -21,11 +23,13 @@ export default function QuickInputBar() {
     }
 
     if (isListening) {
+      recognitionRef.current?.stop();
       setIsListening(false);
       return;
     }
 
     const recognition = new SpeechRecognition();
+    recognitionRef.current = recognition;
     recognition.lang = 'es-CO';
     recognition.interimResults = false;
     setIsListening(true);
@@ -44,20 +48,20 @@ export default function QuickInputBar() {
 
   const submitText = async (inputText) => {
     const q = (inputText || text).trim();
-    if (!q) return;
+    if (!q || loading) return;
 
     setLoading(true);
     try {
       const res = await api.processText(q);
       setLoading(false);
-      setText('');
 
       if (!res.ok) {
         dispatch(showToast({ message: res.message || 'Error procesando texto', icon: '❌' }));
         return;
       }
 
-      if (res.tipo === 'gasto' || res.tipo === 'ingreso') {
+      setText('');
+      if (res.tipo === 'gasto' || res.tipo === 'ingreso' || res.tipo === 'pago_tarjeta') {
         dispatch(openConfirmModal(res));
       } else if (res.tipo === 'inventario_update') {
         dispatch(showToast({ message: res.message, icon: '🥫' }));
@@ -76,6 +80,11 @@ export default function QuickInputBar() {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    if (!file.type.startsWith('image/') || file.size > 10 * 1024 * 1024) {
+      dispatch(showToast({ message: 'Elige una imagen de hasta 10 MB.' }));
+      e.target.value = '';
+      return;
+    }
     const preview = URL.createObjectURL(file);
     dispatch(openScanModal(preview));
 
@@ -91,19 +100,24 @@ export default function QuickInputBar() {
       dispatch(closeScanModal());
       dispatch(showToast({ message: 'Error analizando recibo.', icon: '❌' }));
     } finally {
+      URL.revokeObjectURL(preview);
       if (e.target) e.target.value = '';
     }
   };
 
   return (
-    <div className="bg-white dark:bg-[#131b2e] rounded-2xl p-3 md:p-4 border border-slate-200 dark:border-[#1f293d] shadow-sm transition-colors">
-      <div className="flex items-center space-x-2">
+    <section className="quick-entry">
+      <div className="quick-entry-heading"><div><h2>Registra un movimiento</h2><p>Escribe el gasto, dicta o escanea tu recibo.</p></div></div>
+      <div className="quick-entry-form">
         <button
+          aria-label={isListening ? "Detener dictado" : "Dictar movimiento"}
+          aria-pressed={isListening}
+          disabled={loading}
           onClick={handleVoice}
           className={`p-3 rounded-xl transition flex-shrink-0 ${
             isListening
               ? 'bg-red-500 text-white animate-pulse'
-              : 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-500/20'
+              : 'bg-emerald-50  text-emerald-600  hover:bg-emerald-100 '
           }`}
           title="Dictar por voz"
         >
@@ -111,17 +125,20 @@ export default function QuickInputBar() {
         </button>
 
         <input
+          aria-label="Describe tu gasto o ingreso"
           type="text"
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && submitText()}
-          placeholder="Escribe o dicta: 'Almuerzo 18k' o 'Sueldo 4.5m'..."
-          className="flex-1 bg-slate-50 dark:bg-[#0b0f19] border border-slate-200 dark:border-slate-800 rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-emerald-500 transition placeholder:text-slate-400"
+          placeholder="Ejemplo: 'Almuerzo 18k' o 'Sueldo 4.5m'..."
+          className="min-w-0 flex-1 bg-slate-50  border border-slate-200  rounded-xl px-4 py-2.5 text-sm focus:outline-none focus:border-emerald-500 transition placeholder:text-slate-600"
         />
 
         <button
+          aria-label="Escanear recibo"
+          disabled={loading}
           onClick={() => fileInputRef.current.click()}
-          className="p-3 rounded-xl bg-purple-50 dark:bg-purple-500/10 text-purple-600 dark:text-purple-400 hover:bg-purple-100 dark:hover:bg-purple-500/20 transition flex-shrink-0"
+          className="p-3 rounded-xl bg-purple-50  text-purple-600  hover:bg-purple-100  transition flex-shrink-0"
           title="Escanear Factura"
         >
           <Camera className="w-5 h-5" />
@@ -137,26 +154,26 @@ export default function QuickInputBar() {
 
         <button
           onClick={() => submitText()}
-          disabled={loading}
-          className="px-4 py-2.5 rounded-xl bg-emerald-500 text-white font-medium text-sm hover:bg-emerald-600 active:scale-95 transition flex-shrink-0 shadow-md shadow-emerald-500/20"
+          aria-label="Registrar movimiento"
+          disabled={loading || !text.trim()}
+          className="submit-entry px-4 py-2.5 rounded-xl bg-emerald-500 text-white font-medium text-sm hover:bg-emerald-600 active:scale-95 transition flex-shrink-0 shadow-md shadow-emerald-500/20"
         >
           {loading ? (
             <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
           ) : (
             <>
-              <span className="hidden md:inline">Registrar</span>
-              <Send className="w-4 h-4 md:hidden" />
+              <Send className="w-4 h-4" /><span>Registrar</span>
             </>
           )}
         </button>
       </div>
 
       {isListening && (
-        <div className="flex items-center space-x-2 text-xs text-emerald-400 mt-2 px-1 animate-pulse font-medium">
+        <div className="flex items-center space-x-2 text-xs text-emerald-700 mt-2 px-1 animate-pulse font-medium">
           <span className="w-2 h-2 rounded-full bg-emerald-400" />
           <span>Escuchando... Di tu gasto o ingreso claramente.</span>
         </div>
       )}
-    </div>
+    </section>
   );
 }

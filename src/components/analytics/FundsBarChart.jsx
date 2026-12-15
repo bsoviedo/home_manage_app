@@ -9,12 +9,12 @@ import {
   Legend,
 } from 'chart.js';
 import { Bar } from 'react-chartjs-2';
-import { useSelector } from 'react-redux';
+
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
 
 export default function FundsBarChart({ ownNet, thirdParty, income }) {
-  const themeMode = useSelector((state) => state.theme.mode);
+
 
   const data = {
     labels: ['Gasto Mío (Neto)', 'Aporte Terceros', 'Ingresos'],
@@ -28,6 +28,7 @@ export default function FundsBarChart({ ownNet, thirdParty, income }) {
   };
 
   const options = {
+    animation: { duration: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 300 },
     responsive: true,
     maintainAspectRatio: false,
     plugins: {
@@ -36,14 +37,14 @@ export default function FundsBarChart({ ownNet, thirdParty, income }) {
     scales: {
       x: { grid: { display: false } },
       y: {
-        grid: { color: themeMode === 'dark' ? '#1f293d' : '#e2e8f0' },
+        grid: { color: '#e2e8f0' },
       },
     },
   };
 
   return (
     <div className="relative h-64 flex items-center justify-center">
-      <Bar data={data} options={options} />
+      <Bar data={data} options={options} role="img" aria-label={`Gastos propios: ${ownNet || 0} COP. Aportes de terceros: ${thirdParty || 0} COP. Ingresos: ${income || 0} COP.`} />
     </div>
   );
 }

@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { PieChart, BarChart3, Calendar, RotateCcw } from 'lucide-react';
+import { PieChart, BarChart3, Calendar } from 'lucide-react';
 import CategoryDonutChart from '../components/analytics/CategoryDonutChart';
 import FundsBarChart from '../components/analytics/FundsBarChart';
 import CategoryDrilldownView from '../components/analytics/CategoryDrilldownView';
@@ -28,6 +28,7 @@ export default function AnalyticsPage() {
   ];
 
   const loadAnalytics = useCallback(() => {
+    if (isCustomDate && (!startDate || !endDate || startDate > endDate)) return;
     if (isCustomDate && startDate && endDate) {
       dispatch(fetchAnalytics({ fecha_inicio: startDate, fecha_fin: endDate }));
     } else {
@@ -40,13 +41,13 @@ export default function AnalyticsPage() {
   }, [loadAnalytics]);
 
   // Helper to find category ID from label
-  const getCategoryIdFromLabel = (label) => {
+  const getCategoryIdFromLabel = useCallback((label) => {
     if (!label) return null;
     const found = categoriesExpense.find(
-      (c) => c.nombre.toLowerCase() === label.toLowerCase() || label.toLowerCase().includes(c.id) || label.toLowerCase().includes(c.nombre.toLowerCase())
+      (c) => c.nombre.toLowerCase() === label.toLowerCase() || label.toLowerCase().includes(c.nombre.toLowerCase())
     );
     return found ? found.id : label.toLowerCase().replace(/[^a-z0-9]/g, '_');
-  };
+  }, [categoriesExpense]);
 
   const handleToggleCategory = (label) => {
     setSelectedCategoryLabels((prev) =>
@@ -71,14 +72,12 @@ export default function AnalyticsPage() {
     if (!endDate) setEndDate(today);
   };
 
-  const selectedCategoryIds = selectedCategoryLabels
-    .map((lbl) => getCategoryIdFromLabel(lbl))
-    .filter(Boolean);
+  const selectedCategoryIds = useMemo(() => selectedCategoryLabels.map(label => getCategoryIdFromLabel(label)).filter(Boolean), [selectedCategoryLabels, getCategoryIdFromLabel]);
 
   return (
     <div className="space-y-6">
       {/* Period & Date Filter Bar */}
-      <div className="bg-white dark:bg-[#131b2e] p-3 rounded-2xl border border-slate-200 dark:border-[#1f293d] transition-colors space-y-2.5">
+      <div className="bg-white  p-3 rounded-2xl border border-slate-200  transition-colors space-y-2.5">
         <div className="flex items-center justify-between flex-wrap gap-2">
           {/* Preset Buttons */}
           <div className="flex items-center space-x-1.5 flex-wrap">
@@ -89,7 +88,7 @@ export default function AnalyticsPage() {
                 className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
                   !isCustomDate && period === p.id
                     ? 'bg-emerald-500 text-white shadow-sm'
-                    : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'
+                    : 'text-slate-600 hover:text-slate-600 '
                 }`}
               >
                 {p.label}
@@ -101,7 +100,7 @@ export default function AnalyticsPage() {
               className={`px-3 py-1.5 rounded-xl text-xs font-semibold flex items-center space-x-1.5 transition ${
                 isCustomDate
                   ? 'bg-purple-500 text-white shadow-sm'
-                  : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'
+                  : 'text-slate-600 hover:text-slate-600 '
               }`}
             >
               <Calendar className="w-3.5 h-3.5" />
@@ -109,47 +108,52 @@ export default function AnalyticsPage() {
             </button>
           </div>
 
-          <div className="text-xs text-slate-400 font-medium">
+          <div className="text-xs text-slate-600 font-medium">
             {analytics?.period_label || 'Periodo actual'}
           </div>
         </div>
 
         {/* Custom Date Pickers */}
         {isCustomDate && (
-          <div className="flex items-center space-x-2 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs animate-in fade-in duration-150">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100  text-xs animate-in fade-in duration-150">
             <div className="flex items-center space-x-1.5">
-              <span className="text-slate-400 font-medium">Desde:</span>
+              <span className="text-slate-600 font-medium">Desde:</span>
               <input
                 type="date"
+                aria-label="Inicio del período"
+                max={endDate || undefined}
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
-                className="bg-slate-50 dark:bg-[#0b0f19] border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1 text-xs focus:outline-none focus:border-purple-400"
+                className="bg-slate-50  border border-slate-200  rounded-xl px-2.5 py-1 text-xs focus:outline-none focus:border-purple-400"
               />
             </div>
 
             <div className="flex items-center space-x-1.5">
-              <span className="text-slate-400 font-medium">Hasta:</span>
+              <span className="text-slate-600 font-medium">Hasta:</span>
               <input
                 type="date"
+                aria-label="Fin del período"
+                min={startDate || undefined}
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
-                className="bg-slate-50 dark:bg-[#0b0f19] border border-slate-200 dark:border-slate-800 rounded-xl px-2.5 py-1 text-xs focus:outline-none focus:border-purple-400"
+                className="bg-slate-50  border border-slate-200  rounded-xl px-2.5 py-1 text-xs focus:outline-none focus:border-purple-400"
               />
             </div>
           </div>
         )}
       </div>
 
+      {isCustomDate && startDate && endDate && startDate > endDate && <p role="alert" className="error-notice">La fecha de inicio debe ser anterior a la fecha final.</p>}
       {/* Charts / Drilldown / Comparison Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Category Donut (Multi-Selectable) */}
-        <div className="bg-white dark:bg-[#131b2e] p-5 rounded-2xl border border-slate-200 dark:border-[#1f293d] shadow-sm flex flex-col justify-between transition-colors">
+        <div className="bg-white  p-5 rounded-2xl border border-slate-200  shadow-sm flex flex-col justify-between transition-colors">
           <div className="flex items-center justify-between mb-2">
             <div>
               <h3 className="font-bold text-sm">Distribución por Categorías</h3>
-              <p className="text-[10px] text-slate-400">Selecciona una o más categorías para ver detalles o comparar</p>
+              <p className="text-[11px] text-slate-600">Selecciona una o más categorías para ver detalles o comparar</p>
             </div>
-            <PieChart className="w-4 h-4 text-emerald-400" />
+            <PieChart className="w-4 h-4 text-emerald-700" />
           </div>
           <CategoryDonutChart
             categoriesData={analytics?.categorias_gasto}
@@ -164,7 +168,7 @@ export default function AnalyticsPage() {
             1 selected -> CategoryDrilldownView
             2+ selected -> CategoryCompareView
         */}
-        <div className="bg-white dark:bg-[#131b2e] p-5 rounded-2xl border border-slate-200 dark:border-[#1f293d] shadow-sm flex flex-col justify-between transition-colors">
+        <div className="bg-white  p-5 rounded-2xl border border-slate-200  shadow-sm flex flex-col justify-between transition-colors">
           {selectedCategoryLabels.length === 1 && selectedCategoryIds.length === 1 ? (
             <CategoryDrilldownView
               categoryId={selectedCategoryIds[0]}
@@ -189,16 +193,16 @@ export default function AnalyticsPage() {
               <div className="flex items-center justify-between mb-4">
                 <div>
                   <h3 className="font-bold text-sm">Comparativa de Fondos</h3>
-                  <p className="text-[10px] text-slate-400">Gasto propio vs Aporte de terceros vs Ingresos</p>
+                  <p className="text-[11px] text-slate-600">Gasto propio vs Aporte de terceros vs Ingresos</p>
                 </div>
-                <BarChart3 className="w-4 h-4 text-purple-400" />
+                <BarChart3 className="w-4 h-4 text-purple-700" />
               </div>
               <FundsBarChart
-                ownNet={analytics?.total_gasto_neto_propio}
+                ownNet={analytics?.total_gastos_neto_propio ?? analytics?.total_gasto_neto_propio}
                 thirdParty={analytics?.total_cubierto_terceros}
                 income={analytics?.total_ingresos}
               />
-              <p className="text-[11px] text-slate-400 text-center mt-3">
+              <p className="text-[11px] text-slate-600 text-center mt-3">
                 💡 Consejo: Selecciona 1 categoría de la izquierda para ver su desglose, o selecciona 2 o más para compararlas entre sí.
               </p>
             </>

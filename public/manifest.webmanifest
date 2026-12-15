@@ -1,14 +1,17 @@
 {
-  "name": "Finanzas & Despensa Pro",
+  "name": "Finanzas & Despensa",
   "short_name": "Finanzas",
   "description": "Gestión inteligente de finanzas personales, fondos compartidos y despensa",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#0b0f19",
-  "theme_color": "#10b981",
-  "orientation": "portrait",
-  "categories": ["finance", "productivity", "utilities"],
+  "background_color": "#f3f6f5",
+  "theme_color": "#166b58",
+  "categories": [
+    "finance",
+    "productivity",
+    "utilities"
+  ],
   "icons": [
     {
       "src": "./icon-192.png",
